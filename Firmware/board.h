@@ -50,14 +50,14 @@ typedef signed int     s16;
    14  P3.5      : TM1638 CLK
    15  P3.6      : TM1638 STB
    16  P3.7      : 电源自锁，输出高 = 保持供电
-   11  P3.2      : 接 D1/D2 检测网络，保持高阻输入，绝不驱动
+   11  P3.2      : ON/AC 键输入（S4 经 D1 拉低）；关机时强推挽拉高
    ============================================================ */
 #if defined(__SDCC)
   #define P_DIO   P3_4
   #define P_CLK   P3_5
   #define P_STB   P3_6
   #define P_HOLD  P3_7
-  #define P_HOLD2 P3_2
+  #define P_ON    P3_2
   #define P_BUZ   P3_3
 #else
   sbit P_STB   = P3 ^ 6;
@@ -65,7 +65,7 @@ typedef signed int     s16;
   sbit P_DIO   = P3 ^ 4;
   sbit P_BUZ   = P3 ^ 3;
   sbit P_HOLD  = P3 ^ 7;
-  sbit P_HOLD2 = P3 ^ 2;
+  sbit P_ON    = P3 ^ 2;
 #endif
 
 /* 端口模式（STC8：M1M0 / 00=准双向 01=推挽 10=高阻 11=开漏）
@@ -91,7 +91,7 @@ typedef signed int     s16;
    所以 P3.2 不再需要输出低来维持电源，可以腾出来读 ON 键。
    HOLD_OFF 时把 P3.2 强推挽拉高，确保 Q2 关断。
    ============================================================ */
-#define HOLD_ON()       do { P_HOLD = 1; P_HOLD2 = 1; } while (0)
-#define HOLD_OFF()      do { P_HOLD = 0; P_HOLD2 = 1; } while (0)
+#define HOLD_ON()       do { P_HOLD = 1; P_ON = 1; } while (0)
+#define HOLD_OFF()      do { P_HOLD = 0; P_ON = 1; } while (0)
 
 #endif

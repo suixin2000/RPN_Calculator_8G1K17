@@ -19,14 +19,15 @@ Calculator Manual as follow:
 - 4-level RPN stack (X / Y / Z / T), 8-digit BCD decimal floating point
 - Basic arithmetic, square root, powers and integer roots
 - Constants π / e, factorial, percentage, reciprocal, INT / FRAC
-- One memory register M (M+ / M− / MR / MC)
+- 9 storage registers R1–R9 (2nd + `+` = STO, 2nd + `-` = RCL, 2nd + BS = CLALL)
+- 2nd + `9` = SWAP (X↔Y), 2nd + `6` = R↓ (roll stack down), 2nd + `0` = CHS
 - 20-key keyboard with short press, long press and 2nd functions
 - Auto power-off after 60 seconds
-- Sleep-style snapshot: `X/Y/Z/T`, `M`, `LASTX` are saved before auto power-off
-  and restored once on the next power-on
+- Sleep-style snapshot: `X/Y/Z/T`, `LASTX`, `R1..R9` are saved before auto
+  power-off and restored once on the next power-on
 - Buzzer setting and snapshot stored in the on-chip EEPROM
-- `ON/AC` read through P3.2 (shared with the power latch network)
-- Hold BS for 0.8 s to clear the whole stack and M
+- `ON/AC` is read through P3.2; the power latch is driven by P3.7/Q3
+- Hold BS for 0.8 s to clear the whole stack and R1–R9
 
 ## Repository layout
 
@@ -54,7 +55,8 @@ The build uses:
 --model-medium --opt-code-size --code-size 16384
 ```
 
-and produces `Firmware/build/fw.hex`.
+and produces `Firmware/build/fw.hex`; the checked-in `Firmware/fw.hex` is the
+same image for people who just want to flash.
 
 ## Flash
 

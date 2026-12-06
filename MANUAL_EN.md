@@ -72,24 +72,24 @@ Every key has a short-press and a 2nd function; some keys also have a long press
 
 | Key | Short press | Long press | 2nd + key |
 |---|---|---|---|
-| `0` | Enter 0 | — | **MC**: clear memory M |
+| `0` | Enter 0 | — | **CHS**: change sign / exponent sign |
 | `1` | Enter 1 | — | **1/X**: reciprocal |
 | `2` | Enter 2 | — | **π**: 3.1415927 |
 | `3` | Enter 3 | — | **e**: 2.7182818 |
 | `4` | Enter 4 | — | **INT**: integer part |
 | `5` | Enter 5 | — | **FRAC**: fractional part |
-| `6` | Enter 6 | — | — |
+| `6` | Enter 6 | — | **R↓**: roll stack down X←Y←Z←T←X |
 | `7` | Enter 7 | — | **%**: Y × X/100 |
 | `8` | Enter 8 | — | **X!**: factorial (0..69) |
-| `9` | Enter 9 | — | — |
-| `.` | Decimal point | 0.7 s **CHS**: change sign | **Scientific notation input** |
-| `+` | Y + X | — | **M+**: M += X |
-| `-` | Y − X | — | **M−**: M −= X |
+| `9` | Enter 9 | — | **SWAP**: X↔Y |
+| `.` | Decimal point | — | **Scientific notation input** |
+| `+` | Y + X | — | **STO**: `Sto` stays lit, press 1–9; other keys cancel |
+| `-` | Y − X | — | **RCL**: `rCL` stays lit, press 1–9; other keys cancel |
 | `×` | Y × X | — | **Y^X**: integer power |
 | `÷` | Y ÷ X | — | **Y^(1/X)**: X-th root |
-| `=` | **ENTER**: copy X to Y (X unchanged) | 0.9 s **SWAP**: X↔Y | **LASTX**: recall X before last operation |
+| `=` | **ENTER**: copy X to Y (X unchanged) | — | **LASTX**: recall X before last operation |
 | `√` | √X | — | **X²**: square |
-| `BS` (backspace) | Delete one digit | 0.8 s **clear X/Y/Z/T and M** | **MR**: X = M |
+| `BS` (backspace) | Delete one digit | 0.8 s **clear X/Y/Z/T and R1–R9** | **CLALL**: shows `CLALLSt` 700 ms, clears R1–R9 |
 | `MODE` | **2nd**; pressed again in 2nd = **view stack** | 2 s **buzzer on/off** | View stack X→Y→Z→T |
 
 > **`ON/AC`** is the hardware power switch. It is not in the key matrix; it is
@@ -107,15 +107,15 @@ while you type and is committed when you press an operator or ENTER. Up to
 8 significant digits.
 
 Press **BS** to delete the last digit. **Hold BS for 0.8 s** to clear the whole
-stack and M. To clear only X, short-press **ON/AC**.
+stack and R1–R9. To clear only X, short-press **ON/AC**.
 
 ### 3.2 Negative numbers
 
-While typing, or after a result is displayed, **hold `.` for 0.7 s** to toggle
+While typing, or after a result is displayed, press **2nd + `0`** to toggle
 the sign (CHS).
 
 ```
-5 [hold .]        → -5
+5 [MODE] [0]      → -5
 ```
 
 ### 3.3 Four arithmetic operations (remember: Y op X)
@@ -155,11 +155,20 @@ with `=`:
 
 ### 3.5 Swap and recall
 
-* **Hold `=` for 0.9 s (SWAP)**: exchange X and Y.
+* **2nd + `9` (SWAP)**: exchange X and Y.
 
   ```
-  2 [=] 3 [hold =]   → X=2, Y=3
-  then [-]           → 3 − 2 = 1
+  2 [=] 3 [MODE] [9]   → X=2, Y=3
+  then [-]             → 3 − 2 = 1
+  ```
+
+* **2nd + `6` (R↓)**: roll the whole stack down: X←Y, Y←Z, Z←T,
+  T←the original X. Four presses return to the original order. This is the
+  HP-12C `R↓` operation.
+
+  ```
+  2 [=] 3 [=] 4 [=] 5 [MODE] [6]
+  → X=4, Y=3, Z=2, T=5
   ```
 
 * **2nd + `=` (LASTX)**: recall the X value from before the last operation.
@@ -193,31 +202,37 @@ not run a second function; it enters **view stack**.
 | 2nd `5` | `FRAC`, keep only the fractional part | `3.14 [MODE] [5]` → 0.14 |
 | 2nd `2` | Constant π = 3.1415927 | `[MODE] [2]` |
 | 2nd `3` | Constant e = 2.7182818 | `[MODE] [3]` |
+| 2nd `9` | **SWAP**: exchange X and Y | `2 [=] 3 [MODE] [9]` → X=2, Y=3 |
+| 2nd `6` | **R↓**: roll stack down X←Y←Z←T←X | `2 [=] 3 [=] 4 [=] 5 [MODE] [6]` → X=4 |
+| 2nd `0` | **CHS**: change sign / exponent sign | `5 [MODE] [0]` → −5 |
 
-### Memory M
+### Storage registers R1–R9
 
-There is **one** memory register, M, with four operations:
+There are **9** storage registers, R1–R9, selected by digit keys `1`–`9`.
 
 | Operation | Effect |
 |---|---|
-| 2nd `+` | M += X |
-| 2nd `-` | M -= X |
-| 2nd BS | **MR**: copy M to X |
-| 2nd `0` | **MC**: clear M |
+| 2nd `+` | **STO**: `Sto` stays lit; press `1`–`9` to store X into that register |
+| 2nd `-` | **RCL**: `rCL` stays lit; press `1`–`9` to recall it into X. The old X goes to LASTX |
+| 2nd BS | **CLALL**: shows `CLALLSt` for about 700 ms and clears R1–R9 |
 
-The display briefly shows `M` after each memory operation.
+`Sto` / `rCL` stay **lit** until you press a digit. Any other key cancels the
+operation immediately, so you cannot store by accident. Registers are written to
+EEPROM on auto power-off and restored by the next ON press.
 
 ```
-Store 5 in M, add 3, then recall:
-  5 [MODE] [+]      (M = 5)
-  3 [MODE] [+]      (M = 8)
-  [MODE] [BS]       → X = 8
+Store 42 in R1, then recall it:
+  42 [MODE] [+] [1]    (R1 = 42, Sto disappears)
+  [MODE] [-] [1]       → X = 42 (the old X goes to LASTX)
+
+Clear all registers:
+  [MODE] [BS]          → CLALLSt for about 0.7 s, R1–R9 cleared
 ```
 
 ### Scientific notation input
 
 2nd + `.` enters exponent-entry mode. Then type 1–2 exponent digits. While
-entering, **hold `.`** to toggle the exponent sign. The exponent here means
+entering, press **2nd + `0`** to toggle the exponent sign. The exponent here means
 "how many more places to shift the decimal point to the right".
 
 ```
@@ -225,7 +240,7 @@ entering, **hold `.`** to toggle the exponent sign. The exponent here means
              while typing, mantissa `1.2` is on the left, exponent `08` on the right;
              after committing with an operator: 1.2000 08
 
-1.2 × 10⁻⁸:  1 [.] 2 [MODE] [.] [hold .] 8
+1.2 × 10⁻⁸:  1 [.] 2 [MODE] [.] [MODE] [0] 8
              after committing: 1.2000-08
 ```
 
@@ -256,20 +271,21 @@ with a bottom bar. Press any other key to return to normal display.
 | `1.2345-08` | Scientific notation, 1.2345×10⁻⁸ |
 | `Err` | Error: division by zero, out-of-range argument, overflow, etc. |
 | Blinking display | In 2nd mode; exits after 6 seconds |
-| Brief `M` | A memory operation just happened |
+| `Sto` / `rCL` lit | Waiting for `1`–`9` to finish STO/RCL; any other key cancels |
+| `CLALLSt` ~700 ms | R1–R9 were cleared |
 | Leftmost `X/Y/Z/T` | Currently viewing that stack level |
 
 * **Power-on**: a beep if the buzzer is enabled; silent if muted.
 * **Sleep-style restore**: when the calculator auto-powers off after 60 seconds
-  of inactivity, it saves `X/Y/Z/T`, `M`, and `LASTX`. The next press of ON
+  of inactivity, it saves `X/Y/Z/T`, `LASTX`, and `R1..R9`. The next press of ON
   restores them, **once only**; the following power-on starts clean.
   Short-press `ON/AC` or long-press BS to discard a pending snapshot.
   A half-typed number, 2nd mode, and the viewed stack level are not saved.
-* **Clear everything**: **hold BS for 0.8 s** to clear `X/Y/Z/T` and `M`
+* **Clear everything**: **hold BS for 0.8 s** to clear `X/Y/Z/T` and `R1–R9`
   (LASTX is kept). It works in any state and also discards a pending restore
   snapshot.
 * **Short-press `ON/AC`** performs CLx: clears the pending entry and X only;
-  `Y/Z/T` and `M` are kept.
+  `Y/Z/T` and `R1–R9` are kept.
 * **Hold `MODE` for 2 s** toggles the buzzer. Both directions beep once as
   confirmation. The setting is stored in EEPROM and survives auto power-off.
   A freshly flashed firmware defaults to buzzer on. If the calculator is silent,
@@ -295,11 +311,15 @@ with a bottom bar. Press any other key to return to normal display.
 | 15% of 200 | `200 = 15 MODE 7` | 30 |
 | π | `MODE 2` | 3.1415927 |
 | Recall X before the last operation | `2 = 3 + MODE =` | 3 |
-| Swap X/Y, then subtract | `2 = 3 hold= -` | 1 |
+| Swap X/Y, then subtract | `2 = 3 MODE 9 -` | 1 |
+| Roll stack down (R↓) | `2 = 3 = 4 = 5 MODE 6` | X=4, Y=3, Z=2, T=5 |
+| Store 42 in R1, recall it | `4 2 MODE + 1 MODE - 1` | 42 |
+| Clear all registers | `MODE BS` | R1–R9 = 0 |
 | Integer part of 3.14 | `3 . 1 4 MODE 4` | 3 |
 | Fractional part of 3.14 | `3 . 1 4 MODE 5` | 0.14 |
 
-> `MODE` means a short press; `hold=` means hold `=` for about 0.9 seconds.
+> `MODE` means a short press; `MODE 9` = SWAP, `MODE 6` = R↓,
+> `MODE +` then a digit = STO, `MODE -` then a digit = RCL, `MODE BS` = CLALL.
 
 ---
 
@@ -309,17 +329,21 @@ with a bottom bar. Press any other key to return to normal display.
   −99…+99. Arithmetic is decimal, so there is no binary floating-point error
   accumulation such as 0.1 + 0.2 ≠ 0.3.
 * **Stack depth**: 4 levels (X, Y, Z, T). When it overflows, the bottom T is lost.
+* **Stack operations**: 2nd + `9` swaps X/Y (SWAP); 2nd + `6` rolls the stack
+  down X←Y←Z←T←X (R↓).
+* **Storage registers**: R1–R9; 2nd + `+` = STO, 2nd + `-` = RCL (old X to LASTX),
+  2nd + BS = CLALL.
 * **View stack**: 2nd + MODE; the pending entry is committed first; any other
   key returns to X.
 * **Operation order**: binary operations are always `Y op X`. For subtraction and
   division, enter the minuend/dividend first.
 * **Error recovery**: after `Err`, press a digit to start a new entry; short-press
-  `ON/AC` to clear X, or hold BS to clear the whole stack and M.
-* **Short `ON/AC` = CLx**: clears only the pending entry and X; `Y/Z/T` and `M`
+  `ON/AC` to clear X, or hold BS to clear the whole stack and R1–R9.
+* **Short `ON/AC` = CLx**: clears only the pending entry and X; `Y/Z/T` and `R1–R9`
   are kept.
-* **Hold BS 0.8 s = clear all**: clears `X/Y/Z/T` and `M`, keeps LASTX; works in
+* **Hold BS 0.8 s = clear all**: clears `X/Y/Z/T` and `R1–R9`, keeps LASTX; works in
   any state.
-* **Auto power-off**: 60 seconds; before shutting down it saves `X/Y/Z/T`, `M`,
-  and `LASTX` as a snapshot, restored once by the next ON press.
+* **Auto power-off**: 60 seconds; before shutting down it saves `X/Y/Z/T`, `LASTX`,
+  and `R1..R9` as a snapshot, restored once by the next ON press.
 * `ON/AC` is wired to P3.2 through D1 so the firmware can read it; the power
   latch itself is handled by the P3.7/Q3 circuit.

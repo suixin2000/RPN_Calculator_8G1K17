@@ -6,23 +6,31 @@
    普通键：
      0..9 .     输入数字 / 小数点
      + - × ÷    二元运算（Y op X）
-     =          ENTER：把 X 压进 Y，X 保留
+     =          ENTER：把 X 复制进 Y，X 保留
      √          对 X 开方
-     退格       短按删一位；长按 0.8 秒 = 清空 X/Y/Z/T 和 M
+     退格       短按删一位；长按 0.8 秒 = 清空 X/Y/Z/T 和 R1..R9
      ON/AC      短按 = CLx，只清 X（S4 经 D1 接到 P3.2，低有效）
-     MODE       短按 = 2nd（闪屏提示，再按一次取消）
-                连按两下（即 2nd+MODE）= 查看栈 X→Y→Z→T
+     MODE       短按 = 2nd（闪屏提示）
+                2nd + MODE = 看栈 X→Y→Z→T
                 长按 2 秒 = 蜂鸣器开/关（存 EEPROM）
-     长按 .     正负号 CHS
-     长按 =     交换 X 和 Y (SWAP)
 
-   2nd 功能（先按一下 MODE，屏幕闪烁，再按下面的键）：
-     2nd + ×    x 的 n 次方   Y^X（X 必须是整数，|X|<=99）
-     2nd + ÷    x 的 n 次根   Y^(1/X)（X 为整数 2..99）
-     2nd + √    x 的平方
-     2nd + .    科学计数法输入（之后的数字是指数，长按 . 改指数符号）
+   2nd 功能（先按 MODE，屏幕闪烁，再按下面的键）：
+     2nd + ×    Y^X（X 必须是整数，|X|<=99）
+     2nd + ÷    Y^(1/X)（X 为 1..99 的整数）
+     2nd + √    X²
+     2nd + .    科学计数法输入（2nd + 0 改指数符号）
+     2nd + 0    正负号 CHS
+     2nd + 9    SWAP：交换 X 和 Y
+     2nd + 6    R↓：X←Y←Z←T←X
+     2nd + +    STO：闪 Sto，接着按 1..9 存入 Rn
+     2nd + -    RCL：闪 rCL，接着按 1..9 取回，原 X 进 LASTX
+     2nd + 退格 CLALL：闪 CLALLSt，清空 R1..R9
+     2nd + =    LASTX
+     2nd + 1    1/X      2nd + 4  INT    2nd + 5  FRAC
+     2nd + 7    %        2nd + 8  X!     2nd + 2  π   2nd + 3  e
 
-   60 秒无按键自动关机。
+   60 秒无按键自动关机；关机前把 X/Y/Z/T、LASTX、R1..R9 写进 EEPROM，
+   下次按 ON 恢复一次。
    ============================================================ */
 #include "board.h"
 #include "num.h"
@@ -36,14 +44,17 @@
 #define ENT_MAX         8
 #define LONG_CLR_MS     800
 #define LONG_BEEP_MS    2000
-#define LONG_CHS_MS     700
-#define LONG_SWAP_MS    900
 #define SECOND_MS       6000
 #define AUTO_OFF_MS     60000UL
 
 static num_t __xdata st[4];     /* 栈放 xdata，省内部 RAM */
 static num_t __xdata lastx;     /* 上一个 X（LASTX） */
-static num_t __xdata mem;       /* 存储器 M */
+static num_t __xdata sreg[9];    /* STO 1..9 */
+static u8 reg_mode;             /* 0=空闲 1=STO 2=RCL */
+
+/* 短提示（StO / rCL / CLALLSt），显示 25 个主循环周期 */
+static const char __code *msg_ptr;
+static u8 msg_ticks;
 
 /* 常数（code 空间，10 字节） */
 static const num_t __code CONST_PI = { 0, 1, {3,1,4,1,5,9,2,7} };
@@ -61,7 +72,6 @@ static u8 exp_len;
 static u8 err;
 static __xdata u8 view;         /* 0=X 1=Y 2=Z 3=T */
 static __xdata u8 view_flash;   /* >0 时先闪一下层号 */
-static __xdata u8 mflash;       /* >0 时显示一下 M，作为内存操作反馈 */
 static __xdata u8 second;       /* 2nd 已按下 */
 static __xdata u8 blink_phase;  /* 2nd 闪烁相位 */
 static u8 lift_pending;         /* 1 = 下次开始输入新数字时先升栈（HP RPN 规则） */
@@ -94,13 +104,15 @@ static void ee_get_num(u8 addr, num_t __xdata *p)
 static u8 ee_sum(void)
 {
     u8 i, s = 0;
-    for (i = 0x03; i <= 0x3E; i++) s += ee_read(i);
+    for (i = 0x03; i <= 0x8E; i++) s += ee_read(i);
     return s;
 }
 
 /* pending=1：连现场一起写（自动关机前）；pending=0：只保存蜂鸣器设置 */
 static void ee_commit(u8 pending, u8 buz_on)
 {
+    u8 i;
+
     ee_erase();
     ee_program(0x00, (u8)(pending ? EE_MAGIC_ON : 0x00));
     ee_program(0x01, (u8)(buz_on ? EE_MAGIC_ON : EE_MAGIC_OFF));
@@ -108,12 +120,13 @@ static void ee_commit(u8 pending, u8 buz_on)
     ee_put_num(0x0D, &st[1]);
     ee_put_num(0x17, &st[2]);
     ee_put_num(0x21, &st[3]);
-    ee_put_num(0x2B, &mem);
-    ee_put_num(0x35, &lastx);
+    ee_put_num(0x2B, &lastx);
+    for (i = 0; i < 90; i++)
+        ee_program((u8)(0x35 + i), ((u8 __xdata *)sreg)[i]);
     ee_program(0x02, ee_sum());
 }
 
-/* 返回蜂鸣器状态；有有效快照则恢复 X/Y/Z/T、M、LASTX 并消费标记 */
+/* 返回蜂鸣器状态；有有效快照则恢复 X/Y/Z/T、LASTX、R1..R9 并消费标记 */
 static u8 ee_restore(void)
 {
     u8 buz_on, i, s;
@@ -122,14 +135,15 @@ static u8 ee_restore(void)
     if (ee_read(0x00) != EE_MAGIC_ON) return buz_on;
 
     s = 0;
-    for (i = 0x03; i <= 0x3E; i++) s += ee_read(i);
+    for (i = 0x03; i <= 0x8E; i++) s += ee_read(i);
     if (s == ee_read(0x02)) {
         ee_get_num(0x03, &st[0]);
         ee_get_num(0x0D, &st[1]);
         ee_get_num(0x17, &st[2]);
         ee_get_num(0x21, &st[3]);
-        ee_get_num(0x2B, &mem);
-        ee_get_num(0x35, &lastx);
+        ee_get_num(0x2B, &lastx);
+        for (i = 0; i < 90; i++)
+            ((u8 __xdata *)sreg)[i] = ee_read((u8)(0x35 + i));
     }
     ee_program(0x00, 0x00);     /* 0xA5 -> 0x00：只做 1->0，不必擦 */
     return buz_on;
@@ -143,9 +157,10 @@ static void ee_drop_snapshot(void)
 /* ------------------------------------------------------------
    显示
    ------------------------------------------------------------ */
-static u8 view_char(u8 v)
+static void msg_show(const char __code *s)
 {
-    return (u8)"XYZT"[v & 3];
+    msg_ptr = s;
+    msg_ticks = 0;                 /* 默认常亮，由调用方按需设定时 */
 }
 
 static void show(void)
@@ -163,13 +178,13 @@ static void show(void)
         return;
     }
 
-    if (mflash) {                       /* 内存操作反馈 */
-        display_put(0, 'M');
+    if (msg_ticks || reg_mode) {        /* STO/RCL 常亮；CLALL 定时显示 */
+        for (i = 0; i < 8 && msg_ptr[i]; i++) display_put(i, (u8)msg_ptr[i]);
         return;
     }
 
     if (view_flash) {                   /* 切层时先在最左闪一下层号 */
-        display_put(0, view_char(view));
+        display_put(0, (u8)"XYZT"[view & 3]);
         return;
     }
 
@@ -340,12 +355,22 @@ static void key_ac(void)
 {
     ent_reset();
     err  = 0;
+    reg_mode = 0;
+    view = 0;
     num_zero(&st[0]);
     lift_pending = 0;
     ee_drop_snapshot();         /* 清掉待恢复的休眠快照 */
 }
 
-/* 长按退格：清空 X/Y/Z/T 和 M（不动 LASTX） */
+static void regs_zero(void)
+{
+    u8 i;
+    u8 __xdata *p = (u8 __xdata *)sreg;
+
+    for (i = 0; i < 90; i++) p[i] = 0;
+}
+
+/* 长按退格：清空 X/Y/Z/T 和 R1..R9（不动 LASTX） */
 static void clear_all(void)
 {
     ent_reset();
@@ -354,7 +379,7 @@ static void clear_all(void)
     num_zero(&st[1]);
     num_zero(&st[2]);
     num_zero(&st[3]);
-    num_zero(&mem);
+    regs_zero();
     lift_pending = 0;
     view = 0;
     ee_drop_snapshot();
@@ -370,17 +395,31 @@ static void key_chs(void)
         ent_neg = (u8)(ent_neg ? 0 : 1);
     } else if (!err && !num_is_zero(&st[0])) {
         st[0].sign = (u8)(st[0].sign ? 0 : 1);
+        view = 0;
         lift_pending = 1;
     }
 }
 
 static void key_swap(void)
 {
-    num_t x = st[0];
-
+    if (entry) commit();
     if (err) return;
+    num_a = st[0];
     st[0] = st[1];
-    st[1] = x;
+    st[1] = num_a;
+    lift_pending = 1;
+}
+
+/* R↓：栈整体下滚，X←Y←Z←T←X */
+static void key_rdn(void)
+{
+    if (entry) commit();
+    if (err) return;
+    num_a = st[0];
+    st[0] = st[1];
+    st[1] = st[2];
+    st[2] = st[3];
+    st[3] = num_a;
     lift_pending = 1;
 }
 
@@ -395,7 +434,6 @@ static void key_inv(void)
     num_b = st[0];
     num_div();
     st[0] = num_r;
-    view  = 0;
     lift_pending = 1;
 }
 
@@ -412,7 +450,6 @@ static void key_pct(void)
     st[0] = num_r;
     st[1] = st[2];
     st[2] = st[3];
-    view  = 0;
     lift_pending = 1;
 }
 
@@ -434,7 +471,6 @@ static void key_fact(void)
         num_mul();
         st[0] = num_r;
     }
-    view  = 0;
     lift_pending = 1;
 }
 
@@ -450,7 +486,6 @@ static void key_int(void)
     } else if (st[0].exp < 8) {
         for (i = (u8)st[0].exp; i < 8; i++) st[0].d[i] = 0;
     }
-    view  = 0;
     lift_pending = 1;
 }
 
@@ -469,50 +504,34 @@ static void key_frac(void)
             num_norm(&st[0]);
         }
     }
-    view  = 0;
     lift_pending = 1;
 }
 
-/* 内存：M += X */
-static void key_mplus(void)
+/* STO n：把 X 存入 Rn */
+static void key_sto(u8 n)
 {
+    u8 i;
+    u8 __xdata *p = (u8 __xdata *)sreg + (u8)((n - 1) * 10);
+
     if (entry) commit();
-    if (err) return;
-    num_a = mem;
-    num_b = st[0];
-    num_add();
-    mem = num_r;
-    mflash = 25;
+    for (i = 0; i < 10; i++) p[i] = ((u8 __xdata *)st)[i];
+    lift_pending = 0;
 }
 
-/* 内存：M -= X */
-static void key_mminus(void)
+/* RCL n：把 Rn 取到 X；原来的 X 存进 LASTX */
+static void key_rcl(u8 n)
 {
-    if (entry) commit();
-    if (err) return;
-    num_a = mem;
-    num_b = st[0];
-    num_sub();
-    mem = num_r;
-    mflash = 25;
-}
+    u8 i;
+    u8 __xdata *p = (u8 __xdata *)sreg + (u8)((n - 1) * 10);
+    u8 __xdata *x = (u8 __xdata *)st;
 
-/* 内存：X = M（MR / RCL） */
-static void key_mrecall(void)
-{
-    entry = 0;
-    exp_on = 0;
-    err = 0;
-    st[0] = mem;
-    view = 0;
+    if (entry) commit();
+    for (i = 0; i < 10; i++) {
+        ((u8 __xdata *)&lastx)[i] = x[i];
+        x[i] = p[i];
+    }
+    err  = 0;
     lift_pending = 1;
-}
-
-/* 内存：M = 0（MC） */
-static void key_mclear(void)
-{
-    num_zero(&mem);
-    mflash = 25;
 }
 
 /* 取回上次运算前的 X */
@@ -522,7 +541,6 @@ static void key_lastx(void)
     exp_on = 0;
     err = 0;
     st[0] = lastx;
-    view = 0;
     lift_pending = 1;
 }
 
@@ -533,7 +551,6 @@ static void key_const(u8 which)
     exp_on = 0;
     err = 0;
     st[0] = which ? CONST_E : CONST_PI;
-    view = 0;
     lift_pending = 1;
 }
 
@@ -567,7 +584,6 @@ static void key_binop(u8 k)
     st[0] = num_r;
     st[1] = st[2];
     st[2] = st[3];
-    view  = 0;
     lift_pending = 1;           /* 下次输入数字前先升栈 */
 }
 
@@ -658,21 +674,24 @@ static void rpn_key(u8 k)
 {
     if (second) {                       /* 2nd 组合键 */
         second = 0;
+        if (k != K_MODE) view = 0;      /* 除看栈外，2nd 一律回到 X */
         switch (k) {
         case K_MUL:  key_pow();   break;
         case K_DIV:  key_nroot(); break;
         case K_SQRT: key_sqr();   break;
         case K_DOT:  key_exp();   break;
-        case K_ADD:  key_mplus();  break;   /* 2nd++ = M+ */
-        case K_SUB:  key_mminus(); break;   /* 2nd+- = M- */
-        case K_BS:   key_mrecall(); break;  /* 2nd+退格 = MR */
-        case K_0:    key_mclear();  break;  /* 2nd+0 = MC */
+        case K_0:    key_chs();   break;    /* 2nd+0 = CHS */
+        case K_ADD:  reg_mode = 1; msg_show("Sto"); break; /* 2nd++ = STO */
+        case K_SUB:  reg_mode = 2; msg_show("rCL"); break; /* 2nd+- = RCL */
+        case K_BS:   reg_mode = 0; regs_zero(); msg_show("CLALLSt"); msg_ticks = 70; break; /* 2nd+退格 = 清空 R1..R9 */
         case K_EQ:   key_lastx(); break;    /* 2nd+= = LASTX */
         case K_1:    key_inv();   break;    /* 2nd+1 = 1/x */
         case K_4:    key_int();   break;    /* 2nd+4 = INT */
         case K_5:    key_frac();  break;    /* 2nd+5 = FRAC */
         case K_7:    key_pct();   break;    /* 2nd+7 = % */
         case K_8:    key_fact();  break;    /* 2nd+8 = x! */
+        case K_9:    key_swap();  break;    /* 2nd+9 = SWAP */
+        case K_6:    key_rdn();   break;    /* 2nd+6 = R down */
         case K_2:    key_const(0); break;   /* 2nd+2 = π */
         case K_3:    key_const(1); break;   /* 2nd+3 = e */
         case K_MODE:
@@ -686,7 +705,18 @@ static void rpn_key(u8 k)
 
     if (k != K_MODE) view = 0;          /* 除 MODE 外，任何键都回到 X */
 
-    if (k <= K_9) { key_digit((u8)('0' + k)); return; }
+    if (k <= K_9) {
+        if (reg_mode && k >= K_1) {     /* STO/RCL 后面跟 1..9 */
+            if (reg_mode == 1) key_sto((u8)(k - K_1 + 1));
+            else               key_rcl((u8)(k - K_1 + 1));
+            reg_mode = 0;
+            return;
+        }
+        reg_mode = 0;
+        key_digit((u8)('0' + k));
+        return;
+    }
+    reg_mode = 0;
 
     switch (k) {
     case K_DOT:  key_dot();    break;
@@ -732,7 +762,7 @@ static void power_off(void)
     ee_commit(1, beep_get());   /* 自动关机前写快照，下次按 ON 恢复 */
     P3M1 &= (u8)~0x04;          /* P3.2 切推挽 */
     P3M0 |= 0x04;
-    P_HOLD2 = 1;                /* 强拉高，确保 Q2 关断 */
+    P_ON = 1;                   /* 强拉高，确保 Q2 关断 */
     HOLD_OFF();
     for (;;) { }
 }
@@ -752,17 +782,18 @@ void rpn_run(void)
     num_zero(&st[1]);
     num_zero(&st[2]);
     num_zero(&st[3]);
-    num_zero(&mem);
+    regs_zero();
     num_zero(&lastx);
     ent_reset();
+    reg_mode = 0;
+    msg_ticks = 0;
     lift_pending = 0;
     err     = 0;
     view    = 0;
     view_flash = 0;
-    mflash = 0;
     second  = 0;
 
-    /* 恢复蜂鸣器；若自动关机前留了快照，同时恢复 X/Y/Z/T、M、LASTX */
+    /* 恢复蜂鸣器；若有快照则恢复 X/Y/Z/T、LASTX、R1..R9 */
     beep_set(ee_restore());
     beep(120);                                  /* 开机提示音，静音时不响 */
 
@@ -812,24 +843,20 @@ void rpn_run(void)
             t = (u16)(tick_now() - t_press);
             if (k == K_BS && t >= LONG_CLR_MS) {
                 long_done = 1;
+                reg_mode = 0;
                 clear_all();
                 beep(6);
                 t_idle = tick_now();
-            } else if (k == K_DOT && t >= LONG_CHS_MS) {
-                long_done = 1;
-                key_chs();
-            } else if (k == K_EQ && t >= LONG_SWAP_MS) {
-                long_done = 1;
-                key_swap();
             } else if (k == K_MODE && t >= LONG_BEEP_MS) {
                 long_done = 1;
+                reg_mode = 0;
                 second = 0;
                 beep_toggle();
             }
         }
 
         if (view_flash) view_flash--;
-        if (mflash)     mflash--;
+        if (msg_ticks)  msg_ticks--;
 
         if (second) {
             blink_cnt = (u8)((blink_cnt + 1) & 31);
