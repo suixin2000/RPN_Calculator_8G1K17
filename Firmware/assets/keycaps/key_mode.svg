@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="10mm" height="10mm" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4A4038"/><stop offset="1" stop-color="#201C19"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="99" height="99" rx="8.5" fill="#0E0C0B" stroke="#0E0C0B" stroke-width="1.5"/>
+  <rect x="2" y="2" width="96" height="96" rx="7" fill="url(#g)"/>
+  <rect x="7" y="7" width="86" height="86" rx="4" fill="none" stroke="#141210" stroke-width="0.5"/>
+  <path d="M 12 12 Q 50 5 88 12" fill="none" stroke="#74685C" stroke-width="1" stroke-linecap="round"/>
+  <text x="50" y="18" font-size="12.5" fill="#F0A63A" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold">VIEW</text>
+  <text x="50" y="50.5" font-size="21.1" fill="#F4F0E8" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold">MODE</text><text x="50" y="85.5" font-size="6.3" fill="#8AB9D6" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold">BZ 2s</text><rect x="40" y="92.5" width="20" height="2" rx="1" fill="#8AB9D6"/>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="40mm" viewBox="0 0 1417 944">
+<rect width="1417" height="944" fill="#26201C"/>
+<rect x="8" y="8" width="1400" height="927" rx="42" fill="none" stroke="#E8AA4A" stroke-width="5"/>
+<rect x="18" y="18" width="1380" height="907" rx="32" fill="none" stroke="#5C5044" stroke-width="2"/>
+<text x="58" y="70" font-size="50" fill="#E8AA4A" font-weight="bold" font-family="Arial,Microsoft YaHei,sans-serif">STC8G 8-DIGIT RPN</text>
+<text x="1359" y="70" font-size="20" fill="#AA9E92" text-anchor="end" font-family="Arial,sans-serif">v1.0</text>
+<line x1="58" y1="92" x2="1359" y2="92" stroke="#E8AA4A" stroke-width="3"/>
+<text x="58" y="148" font-size="31" fill="#F0ECE4" font-weight="bold" font-family="Arial,Microsoft YaHei,sans-serif">RPN 快速上手</text>
+<text x="58" y="192" font-size="25" fill="#D6CEC4" font-family="Arial,Microsoft YaHei,sans-serif">先输数字，后按运算键，无需等号</text>
+<text x="58" y="230" font-size="25" fill="#D6CEC4" font-family="Arial,Microsoft YaHei,sans-serif">2 [=] 3 [+]  -&gt;  5</text>
+<text x="58" y="268" font-size="25" fill="#D6CEC4" font-family="Arial,Microsoft YaHei,sans-serif">[=] 是 ENTER：把 X 压入 Y</text>
+<text x="58" y="306" font-size="25" fill="#D6CEC4" font-family="Arial,Microsoft YaHei,sans-serif">运算顺序永远是  Y op X</text>
+<text x="760" y="148" font-size="31" fill="#E8AA4A" font-weight="bold" font-family="Arial,Microsoft YaHei,sans-serif">MODE / 长按</text>
+<text x="760" y="192" font-size="25" fill="#F0ECE4" font-family="Microsoft YaHei,Arial,sans-serif">短按 MODE</text>
+<text x="760" y="218" font-size="20" fill="#AA9E92" font-family="Microsoft YaHei,Arial,sans-serif">2nd 功能（橙色键位）</text>
+<text x="760" y="258" font-size="25" fill="#F0ECE4" font-family="Microsoft YaHei,Arial,sans-serif">MODE MODE</text>
+<text x="760" y="284" font-size="20" fill="#AA9E92" font-family="Microsoft YaHei,Arial,sans-serif">看栈 X/Y/Z/T</text>
+<text x="760" y="324" font-size="25" fill="#F0ECE4" font-family="Microsoft YaHei,Arial,sans-serif">长按 MODE 2s</text>
+<text x="760" y="350" font-size="20" fill="#AA9E92" font-family="Microsoft YaHei,Arial,sans-serif">蜂鸣器 开/关</text>
+<text x="760" y="390" font-size="25" fill="#F0ECE4" font-family="Microsoft YaHei,Arial,sans-serif">长按 . / = / &lt;</text>
+<text x="760" y="416" font-size="20" fill="#AA9E92" font-family="Microsoft YaHei,Arial,sans-serif">+/- / 交换 / AC</text>
+<line x1="58" y1="420" x2="1359" y2="420" stroke="#5C5044" stroke-width="2"/>
+<text x="58" y="478" font-size="31" fill="#E8AA4A" font-weight="bold" font-family="Arial,Microsoft YaHei,sans-serif">2nd 速查</text>
+<text x="58" y="526" font-size="22" fill="#C8C0B6" font-family="Arial,sans-serif">0 MC   1 1/X   2 PI   3 e</text>
+<text x="58" y="562" font-size="22" fill="#C8C0B6" font-family="Arial,sans-serif">4 INT  5 FRAC  7 %    8 X!</text>
+<text x="58" y="598" font-size="22" fill="#C8C0B6" font-family="Arial,sans-serif">+ M+   - M-    x Y^X  / ROOT</text>
+<text x="58" y="634" font-size="22" fill="#C8C0B6" font-family="Arial,sans-serif">= LASTX  R X^2  . SCI  &lt; MR</text>
+<text x="1359" y="902" font-size="20" fill="#AA9E92" text-anchor="end" font-family="Microsoft YaHei,Arial,sans-serif">60s 自动关机 · 详见 MANUAL.md</text>
+</svg>

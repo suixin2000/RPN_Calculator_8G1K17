@@ -1,0 +1,15 @@
+# build artifacts
+Firmware/build/
+
+# local version backups
+Firmware/backup/
+
+# datasheets, vendor tools and other large reference material
+ReferenceTool/
+
+# temporary screenshots used while reverse-engineering
+zoom_*.png
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
