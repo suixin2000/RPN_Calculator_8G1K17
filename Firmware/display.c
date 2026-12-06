@@ -34,6 +34,11 @@ void display_put_dp(u8 pos, u8 ch, u8 dot)
     g_buf[pos] = (u8)(seg_code(ch) | (dot ? SEG_DP : 0));
 }
 
+void display_force_refresh(void)
+{
+    g_valid = 0;
+}
+
 /* ------------------------------------------------------------
    这块板把 TM1638 的接线"横过来了"：
      SEG1..SEG8 -> 数码管的位选（公共端），SEG8 是最左位、SEG1 最右位

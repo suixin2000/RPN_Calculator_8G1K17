@@ -286,7 +286,7 @@ static void commit(void)
 
     if (exp_on && exp_val) {
         ee = (s16)(t.exp + (exp_neg ? -(s16)exp_val : (s16)exp_val));
-        if (ee > 100) ee = 100;
+        if (ee > 100) { ent_reset(); err = NUM_OVF; return; }
         if (ee < -99) ee = -99;
         t.exp = (s8)ee;
     }
@@ -449,9 +449,9 @@ static void key_pct(void)
     if (entry) commit();
     if (err) return;
     lastx = st[0];
-    st[0].exp = (s8)(st[0].exp - 2);        /* 0 也一样，末尾仍是 0 */
-    num_a = st[1];
     num_b = st[0];
+    num_b.exp = (s8)(num_b.exp - 2);        /* 副本上 /100，OVF 时 X 不变 */
+    num_a = st[1];
     err = num_mul();
     if (err) return;
     st[0] = num_r;
@@ -754,6 +754,10 @@ static u8 self_test(void)
     num_sub();
     if (!num_r.sign || num_r.exp != 1 || num_r.d[0] != 3) return 0;
 
+    num_from_u16(&num_a, 9);
+    num_from_u16(&num_b, 0);
+    if (num_div() != NUM_DIV0) return 0;
+
     return 1;
 }
 
@@ -777,6 +781,7 @@ void rpn_run(void)
     u8 blink_cnt = 0;
     u8 on_cnt = 0, on_done = 1;   /* 先等一次松开再武装，避免开机按住 ON 误清零 */
     u16 t_press = 0;
+    u16 t_redraw = 0;
     u16 t_idle = 0;
     u16 t;
 
@@ -810,6 +815,7 @@ void rpn_run(void)
     }
 
     t_press  = tick_now();
+    t_redraw = t_press;
     t_idle   = t_press;
 
     for (;;) {
@@ -870,6 +876,12 @@ void rpn_run(void)
 
         show();
         display_refresh();
+
+        t = tick_now();
+        if ((u16)(t - t_redraw) >= 1000) {
+            t_redraw = t;
+            display_force_refresh();
+        }
 
         if ((u16)(tick_now() - t_idle) >= AUTO_OFF_MS) {
             power_off();

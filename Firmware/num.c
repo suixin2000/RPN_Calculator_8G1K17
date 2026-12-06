@@ -312,7 +312,7 @@ u8 num_sqrt(void)
     const num_t *a = &num_a;
 
     num_t t = *a;
-    u32 rem = 0, root = 0, v;
+    u32 rem = 0, root = 0, v, r8;
     u8 i, x, hi, lo;
 
     if (a->sign) return NUM_NEG;
@@ -341,6 +341,7 @@ u8 num_sqrt(void)
         root = root * 10u + x;
     }
 
+    r8 = root;                         /* 先存下 8 位根，后面除完会变 0 */
     for (i = 8; i-- > 0;) {
         r->d[i] = (u8)(root % 10u);
         root /= 10u;
@@ -348,8 +349,8 @@ u8 num_sqrt(void)
     r->exp  = (s8)(t.exp / 2);
     r->sign = 0;
     nnorm(r);
-    /* 第 9 位 >=5 等价于余下余数 > 当前 8 位根 */
-    if (rem > root) inc_mant(r);
+    /* 第 9 位 >=5 等价于余下余数 > 8 位根 */
+    if (rem > r8) inc_mant(r);
     return NUM_OK;
 }
 

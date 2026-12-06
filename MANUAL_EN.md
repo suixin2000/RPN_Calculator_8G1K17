@@ -337,6 +337,9 @@ with a bottom bar. Press any other key to return to normal display.
 * **Percentage**: 2nd + `7` computes `Y × X/100` and preserves Y (HP-12C semantics).
 * **Overflow**: exponent overflow in multiplication/division, or a non-convergent
   n-th root, now shows `Err` instead of a wrong number.
+* **Scientific notation**: internal exponent limit is 100, so `1 EEX 99` is
+  exact; values such as `99.9 EEX 99` show `Err` instead of being silently
+  scaled down.
 * **View stack**: 2nd + MODE; the pending entry is committed first; any other
   key returns to X.
 * **Operation order**: binary operations are always `Y op X`. For subtraction and

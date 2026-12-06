@@ -9,7 +9,6 @@ void delay_ms(u16 ms);
 /* 系统节拍：Timer0 1ms 中断累加 */
 void util_init(void);
 u16  tick_now(void);            /* 读当前节拍（ms），对中断安全 */
-u8   tick_elapsed(u16 *last, u16 ms);  /* 距 *last 已过 ms 毫秒？是则更新 *last */
 
 /* 蜂鸣器 */
 void beep(u16 ms);

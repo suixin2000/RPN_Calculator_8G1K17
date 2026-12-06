@@ -28,16 +28,6 @@ u16 tick_now(void)
     return t;
 }
 
-u8 tick_elapsed(u16 *last, u16 ms)
-{
-    u16 now = tick_now();
-    if ((u16)(now - *last) >= ms) {
-        *last = now;
-        return 1;
-    }
-    return 0;
-}
-
 void delay_ms(u16 ms)
 {
     u16 i;
