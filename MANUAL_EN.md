@@ -79,7 +79,7 @@ Every key has a short-press and a 2nd function; some keys also have a long press
 | `4` | Enter 4 | — | **INT**: integer part |
 | `5` | Enter 5 | — | **FRAC**: fractional part |
 | `6` | Enter 6 | — | **R↓**: roll stack down X←Y←Z←T←X |
-| `7` | Enter 7 | — | **%**: Y × X/100 |
+| `7` | Enter 7 | — | **%**: Y × X/100, Y preserved |
 | `8` | Enter 8 | — | **X!**: factorial (0..69) |
 | `9` | Enter 9 | — | **SWAP**: X↔Y |
 | `.` | Decimal point | — | **Scientific notation input** |
@@ -148,7 +148,7 @@ with `=`:
    [=]          → 7 is now in both X and Y
    2 [×]        → 14
 
-12 + 5 ÷ 2 = 14.5
+3×4 + 5÷2 = 14.5
    3 [=] 4 [×] [=] 5 [=] 2 [÷] [+]
    equivalent to (3×4) + (5÷2)
 ```
@@ -197,7 +197,7 @@ not run a second function; it enters **view stack**.
 | 2nd `√` | `X²` | `5 [MODE] [√]` → 25 |
 | 2nd `1` | `1/X` | `4 [MODE] [1]` → 0.25 |
 | 2nd `8` | `X!`; X is an integer 0..69 | `5 [MODE] [8]` → 120 |
-| 2nd `7` | Percentage `Y × X/100` | `200 [=] 15 [MODE] [7]` → 30 |
+| 2nd `7` | Percentage `Y × X/100`, Y preserved (HP-12C semantics) | `200 [=] 15 [MODE] [7]` → 30, Y stays 200 |
 | 2nd `4` | `INT`, discard the fractional part | `3.14 [MODE] [4]` → 3 |
 | 2nd `5` | `FRAC`, keep only the fractional part | `3.14 [MODE] [5]` → 0.14 |
 | 2nd `2` | Constant π = 3.1415927 | `[MODE] [2]` |
@@ -269,7 +269,7 @@ with a bottom bar. Press any other key to return to normal display.
 | Dot under a digit | Decimal point position |
 | `1.2345 09` | Scientific notation, 1.2345×10⁹ |
 | `1.2345-08` | Scientific notation, 1.2345×10⁻⁸ |
-| `Err` | Error: division by zero, out-of-range argument, overflow, etc. |
+| `Err` | Error: division by zero, out-of-range argument, exponent overflow, non-convergent root, etc. |
 | Blinking display | In 2nd mode; exits after 6 seconds |
 | `Sto` / `rCL` lit | Waiting for `1`–`9` to finish STO/RCL; any other key cancels |
 | `CLALLSt` ~700 ms | R1–R9 were cleared |
@@ -308,7 +308,7 @@ with a bottom bar. Press any other key to return to normal display.
 | 5² | `5 MODE √` | 25 |
 | 1/4 | `4 MODE 1` | 0.25 |
 | 5! | `5 MODE 8` | 120 |
-| 15% of 200 | `200 = 15 MODE 7` | 30 |
+| 15% of 200 | `200 = 15 MODE 7` | 30 (Y stays 200) |
 | π | `MODE 2` | 3.1415927 |
 | Recall X before the last operation | `2 = 3 + MODE =` | 3 |
 | Swap X/Y, then subtract | `2 = 3 MODE 9 -` | 1 |
@@ -319,20 +319,24 @@ with a bottom bar. Press any other key to return to normal display.
 | Fractional part of 3.14 | `3 . 1 4 MODE 5` | 0.14 |
 
 > `MODE` means a short press; `MODE 9` = SWAP, `MODE 6` = R↓,
-> `MODE +` then a digit = STO, `MODE -` then a digit = RCL, `MODE BS` = CLALL.
+> `MODE +` then a digit = STO, `MODE -` then a digit = RCL, `MODE BS` = CLALL;
+> 2nd + `7` (%) preserves Y, like the HP-12C.
 
 ---
 
 ## 7. Specifications and notes
 
 * **Precision**: 8 significant digits, BCD decimal floating point, exponent range
-  −99…+99. Arithmetic is decimal, so there is no binary floating-point error
+  −99…+100. Arithmetic is decimal, so there is no binary floating-point error
   accumulation such as 0.1 + 0.2 ≠ 0.3.
 * **Stack depth**: 4 levels (X, Y, Z, T). When it overflows, the bottom T is lost.
 * **Stack operations**: 2nd + `9` swaps X/Y (SWAP); 2nd + `6` rolls the stack
   down X←Y←Z←T←X (R↓).
 * **Storage registers**: R1–R9; 2nd + `+` = STO, 2nd + `-` = RCL (old X to LASTX),
   2nd + BS = CLALL.
+* **Percentage**: 2nd + `7` computes `Y × X/100` and preserves Y (HP-12C semantics).
+* **Overflow**: exponent overflow in multiplication/division, or a non-convergent
+  n-th root, now shows `Err` instead of a wrong number.
 * **View stack**: 2nd + MODE; the pending entry is committed first; any other
   key returns to X.
 * **Operation order**: binary operations are always `Y op X`. For subtraction and

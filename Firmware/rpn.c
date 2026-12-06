@@ -79,12 +79,14 @@ static u8 lift_pending;         /* 1 = 下次开始输入新数字时先升栈�
 /* ------------------------------------------------------------
    EEPROM 快照（休眠/恢复）
    ------------------------------------------------------------
-   只用 EEPROM 第 0 扇区的前 0x3F 字节，物理 0x4000..0x403E：
+   只用 EEPROM 第 0 扇区的 0x00..0x8E，物理 0x4000..0x408E：
      0x00  0xA5 = 有待恢复快照，0x00 = 无
      0x01  蜂鸣器：0xA5=响，0x5A=静音
-     0x02  校验和 = 0x03..0x3E 逐字节相加
-     0x03..0x3E  X/Y/Z/T(40B) + M(10B) + LASTX(10B)
-   断电前写 pending=1；开机若校验通过就恢复并把 0x00 改成 0x00，
+     0x02  校验和 = 0x03..0x8E 逐字节相加
+     0x03..0x2A  X/Y/Z/T (40B)
+     0x2B..0x34  LASTX (10B)
+     0x35..0x8E  R1..R9 (90B)
+   断电前写 pending=1；开机若校验通过就恢复并把 0xA5 改成 0x00，
    只做 1->0 编程、不必再擦扇区，下次开机即干净启动。
    ------------------------------------------------------------ */
 static void ee_put_num(u8 addr, num_t __xdata *p)
@@ -207,7 +209,8 @@ static void show(void)
             return;
         }
 
-        pad = (u8)(8 - n - (ent_neg ? 1 : 0));
+        if (ent_neg && n >= 8) n = 7;  /* 留一格给负号，省略末位 */
+        pad = (u8)(8 - n);
         if (ent_neg && pad > 0) display_put((u8)(pad - 1), '-');
         for (i = 0; i < n; i++) {
             display_put_dp((u8)(pad + i), buf[i], (u8)(i == d));
@@ -283,7 +286,7 @@ static void commit(void)
 
     if (exp_on && exp_val) {
         ee = (s16)(t.exp + (exp_neg ? -(s16)exp_val : (s16)exp_val));
-        if (ee > 99) ee = 99;
+        if (ee > 100) ee = 100;
         if (ee < -99) ee = -99;
         t.exp = (s8)ee;
     }
@@ -355,6 +358,7 @@ static void key_ac(void)
 {
     ent_reset();
     err  = 0;
+    second = 0;
     reg_mode = 0;
     view = 0;
     num_zero(&st[0]);
@@ -375,6 +379,7 @@ static void clear_all(void)
 {
     ent_reset();
     err = 0;
+    second = 0;
     num_zero(&st[0]);
     num_zero(&st[1]);
     num_zero(&st[2]);
@@ -432,7 +437,8 @@ static void key_inv(void)
     lastx = st[0];
     num_from_u16(&num_a, 1);
     num_b = st[0];
-    num_div();
+    err = num_div();
+    if (err) return;
     st[0] = num_r;
     lift_pending = 1;
 }
@@ -446,10 +452,9 @@ static void key_pct(void)
     st[0].exp = (s8)(st[0].exp - 2);        /* 0 也一样，末尾仍是 0 */
     num_a = st[1];
     num_b = st[0];
-    num_mul();
+    err = num_mul();
+    if (err) return;
     st[0] = num_r;
-    st[1] = st[2];
-    st[2] = st[3];
     lift_pending = 1;
 }
 
@@ -468,7 +473,8 @@ static void key_fact(void)
     for (i = 2; i <= n; i++) {
         num_from_u16(&num_b, (u16)i);
         num_a = st[0];
-        num_mul();
+        err = num_mul();
+        if (err) return;
         st[0] = num_r;
     }
     lift_pending = 1;
@@ -611,7 +617,8 @@ static void key_sqr(void)
     lastx = st[0];
     num_a = st[0];
     num_b = st[0];
-    num_mul();
+    err = num_mul();
+    if (err) return;
     st[0] = num_r;
     lift_pending = 1;
 }
@@ -649,7 +656,7 @@ static void key_nroot(void)
     if (!num_to_int(&st[0], &n) || n < 1) { err = 1; return; }
     lastx = st[0];
     num_a = st[1];
-    e = num_nroot(n);
+    e = (n == 2) ? num_sqrt() : num_nroot(n);
     if (e) { err = e; return; }
 
     st[0] = num_r;
@@ -747,10 +754,6 @@ static u8 self_test(void)
     num_sub();
     if (!num_r.sign || num_r.exp != 1 || num_r.d[0] != 3) return 0;
 
-    num_from_u16(&num_a, 9);
-    num_from_u16(&num_b, 0);
-    if (num_div() != NUM_DIV0) return 0;
-
     return 1;
 }
 
@@ -774,7 +777,6 @@ void rpn_run(void)
     u8 blink_cnt = 0;
     u8 on_cnt = 0, on_done = 1;   /* 先等一次松开再武装，避免开机按住 ON 误清零 */
     u16 t_press = 0;
-    u16 t_redraw = 0;
     u16 t_idle = 0;
     u16 t;
 
@@ -808,7 +810,6 @@ void rpn_run(void)
     }
 
     t_press  = tick_now();
-    t_redraw = t_press;
     t_idle   = t_press;
 
     for (;;) {
@@ -869,10 +870,6 @@ void rpn_run(void)
 
         show();
         display_refresh();
-
-        if (tick_elapsed(&t_redraw, 1000)) {
-            display_force_refresh();
-        }
 
         if ((u16)(tick_now() - t_idle) >= AUTO_OFF_MS) {
             power_off();

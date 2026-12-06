@@ -28,30 +28,10 @@ void display_put(u8 pos, u8 ch)
     if (pos < 8) g_buf[pos] = seg_code(ch);
 }
 
-void display_put_raw(u8 pos, u8 logical)
-{
-    if (pos < 8) g_buf[pos] = logical;
-}
-
 void display_put_dp(u8 pos, u8 ch, u8 dot)
 {
     if (pos >= 8) return;
     g_buf[pos] = (u8)(seg_code(ch) | (dot ? SEG_DP : 0));
-}
-
-void display_num2(u8 pos, u8 val)
-{
-    if (val >= 10) {
-        display_put(pos, (u8)('0' + (val / 10)));
-    } else {
-        display_put(pos, ' ');
-    }
-    display_put(pos + 1, (u8)('0' + (val % 10)));
-}
-
-void display_force_refresh(void)
-{
-    g_valid = 0;
 }
 
 /* ------------------------------------------------------------

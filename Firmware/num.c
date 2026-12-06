@@ -50,28 +50,36 @@ static void inc_mant(num_t *a)
     a->exp++;
 }
 
-/* 只保留前 keep 位，并按第 keep+1 位四舍五入 */
-static void nround(num_t *a, u8 keep)
+/* 只保留前 keep 位，并按第 keep+1 位四舍五入。
+   调用方传入 xdata 静态副本，避免 generic pointer 寻址开销。 */
+static void nround(num_t __xdata *a, u8 keep)
 {
     u8 i;
+    u8 __xdata *d = (u8 __xdata *)a->d;
 
     if (keep >= 8 || keep == 0) return;
 
-    if (a->d[keep] >= 5) {
-        for (i = keep; i < 8; i++) a->d[i] = 0;
+    if (d[keep] >= 5) {
+        for (i = keep; i < 8; i++) d[i] = 0;
         i = keep;
         while (i > 0) {
             i--;
-            if (a->d[i] < 9) { a->d[i]++; return; }
-            a->d[i] = 0;
+            if (d[i] < 9) { d[i]++; return; }
+            d[i] = 0;
         }
         /* 999.. + 1 */
-        for (i = 7; i > 0; i--) a->d[i] = a->d[i - 1];
-        a->d[0] = 1;
+        for (i = 7; i > 0; i--) d[i] = d[i - 1];
+        d[0] = 1;
         a->exp++;
         return;
     }
-    for (i = keep; i < 8; i++) a->d[i] = 0;
+    for (i = keep; i < 8; i++) d[i] = 0;
+}
+
+/* 指数合法范围：-99..100（100 用于精确表示 1e99） */
+static u8 exp_bad(s16 e)
+{
+    return (u8)(e > 100 || e < -99);
 }
 
 /* 把 n 的数字按指数 e 对齐到 10 位缓冲：t[0] 是 10^(e-1) 那一位 */
@@ -221,6 +229,7 @@ u8 num_mul(void)
 
     u16 __xdata *acc = g_acc;
     u8 i, j, k;
+    s16 ee;
 
     if (num_is_zero(a) || num_is_zero(b)) { num_zero(r); return NUM_OK; }
 
@@ -238,10 +247,16 @@ u8 num_mul(void)
     k = 0;
     while (k < 15 && acc[k] == 0) k++;
 
+    ee = (s16)((s16)a->exp + (s16)b->exp - (s8)k);
+    if (exp_bad(ee)) return NUM_OVF;
+
     r->sign = (u8)(a->sign ^ b->sign);
-    r->exp  = (s8)(a->exp + b->exp - (s8)k);
+    r->exp  = (s8)ee;
     for (i = 0; i < 8; i++) r->d[i] = (u8)((k + i < 16) ? acc[k + i] : 0);
-    if (k + 8 < 16 && acc[k + 8] >= 5) inc_mant(r);
+    if (k + 8 < 16 && acc[k + 8] >= 5) {
+        inc_mant(r);
+        if (exp_bad(r->exp)) return NUM_OVF;
+    }
     return NUM_OK;
 }
 
@@ -254,6 +269,7 @@ u8 num_div(void)
     u32 A = 0, B = 0, rem;
     u8 q[8];
     u8 i, k;
+    s16 ee;
 
     if (num_is_zero(b)) return NUM_DIV0;
     if (num_is_zero(a)) { num_zero(r); return NUM_OK; }
@@ -267,12 +283,14 @@ u8 num_div(void)
         q[0] = (u8)(A / B);
         rem  = A % B;
         k    = 1;
-        r->exp = (s8)(a->exp - b->exp + 1);
+        ee   = (s16)((s16)a->exp - (s16)b->exp + 1);
     } else {
         rem = A;
         k   = 0;
-        r->exp = (s8)(a->exp - b->exp);
+        ee   = (s16)((s16)a->exp - (s16)b->exp);
     }
+    if (exp_bad(ee)) return NUM_OVF;
+    r->exp = (s8)ee;
 
     for (i = k; i < 8; i++) {
         rem *= 10u;
@@ -284,6 +302,7 @@ u8 num_div(void)
     r->sign = (u8)(a->sign ^ b->sign);
     if (rem * 2u >= B) inc_mant(r);
     nnorm(r);
+    if (exp_bad(r->exp)) return NUM_OVF;
     return NUM_OK;
 }
 
@@ -293,8 +312,8 @@ u8 num_sqrt(void)
     const num_t *a = &num_a;
 
     num_t t = *a;
-    u32 rem = 0, root = 0;
-    u8 i, x;
+    u32 rem = 0, root = 0, v;
+    u8 i, x, hi, lo;
 
     if (a->sign) return NUM_NEG;
     if (num_is_zero(a)) { num_zero(r); return NUM_OK; }
@@ -307,14 +326,14 @@ u8 num_sqrt(void)
 
     /* 被开方数：t.d[0..7] 后接 8 个 0，共 8 对 */
     for (i = 0; i < 8; i++) {
-        u8 hi = (i < 4) ? t.d[2 * i]     : 0;
-        u8 lo = (i < 4) ? t.d[2 * i + 1] : 0;
+        hi = (u8)((i < 4) ? t.d[2 * i]     : 0);
+        lo = (u8)((i < 4) ? t.d[2 * i + 1] : 0);
 
         rem = rem * 100u + (u32)((u16)hi * 10u + lo);
 
         x = 9;
         while (x > 0) {
-            u32 v = ((u32)20u * root + x) * x;
+            v = ((u32)20u * root + x) * x;
             if (v <= rem) break;
             x--;
         }
@@ -329,6 +348,8 @@ u8 num_sqrt(void)
     r->exp  = (s8)(t.exp / 2);
     r->sign = 0;
     nnorm(r);
+    /* 第 9 位 >=5 等价于余下余数 > 当前 8 位根 */
+    if (rem > root) inc_mant(r);
     return NUM_OK;
 }
 
@@ -339,9 +360,11 @@ u8 num_sqrt(void)
    小数点不占格位，挂在前导数字上（返回该位置）。 */
 static u8 fmt_sci(const num_t *ap, u8 out[8])
 {
-    num_t t = *ap;                      /* 按值传结构体在 --stack-auto 下会传错，改传指针 */
+    static num_t __xdata t;             /* xdata 静态副本，供 nround 专用指针使用 */
     u8 i, p, frac, ed;
     s8 ds;
+
+    t = *ap;
 
     p = t.sign ? 1 : 0;
     if (p) out[0] = '-';
@@ -369,8 +392,10 @@ static u8 fmt_sci(const num_t *ap, u8 out[8])
 
 u8 num_format(const num_t *a, u8 out[8])
 {
-    num_t t = *a;
+    static num_t __xdata t;
     u8 i, p, avail, nd, z, dot;
+
+    t = *a;
 
     for (i = 0; i < 8; i++) out[i] = ' ';
 
@@ -471,7 +496,7 @@ u8 num_pow(s16 n)
             num_b = g_t1;
             if (num_mul()) return NUM_OVF;
             g_t2 = num_r;
-            if (g_t2.exp > 99 || g_t2.exp < -99) return NUM_OVF;
+            if (g_t2.exp > 100 || g_t2.exp < -99) return NUM_OVF;
         }
         n >>= 1;
         if (n) {
@@ -479,7 +504,7 @@ u8 num_pow(s16 n)
             num_b = g_t1;
             if (num_mul()) return NUM_OVF;
             g_t1 = num_r;
-            if (g_t1.exp > 99 || g_t1.exp < -99) return NUM_OVF;
+            if (g_t1.exp > 100 || g_t1.exp < -99) return NUM_OVF;
         }
     }
 
@@ -494,7 +519,8 @@ u8 num_pow(s16 n)
     return NUM_OK;
 }
 
-/* y 的 n 次根：牛顿迭代 x = ((n-1)x + y/x^(n-1)) / n */
+/* y 的 n 次根：牛顿迭代 x = ((n-1)x + y/x^(n-1)) / n
+   初值按 10^(exp/n) 量级给，避免大/小操作数 30 次迭代不收敛。 */
 u8 num_nroot(s16 n)
 {
     num_t __xdata *x  = &g_n1;
@@ -503,7 +529,7 @@ u8 num_nroot(s16 n)
     num_t __xdata *ay = &g_n4;
     num_t __xdata *nn = &g_s1;
     num_t __xdata *nm1 = &g_s2;
-    u8 i, j, neg = 0, same;
+    u8 i, j, neg = 0, same, e = NUM_OK;
 
     if (n == 1) { num_r = num_a; return NUM_OK; }
     if (n < 2 || n > 99) return NUM_OVF;
@@ -518,23 +544,22 @@ u8 num_nroot(s16 n)
 
     num_from_u16(nn, (u16)n);
     num_from_u16(nm1, (u16)(n - 1));
-
-    if (ay->exp > 1) *x = *ay;
-    else num_from_u16(x, 1);
+    num_from_u16(x, 1);
+    x->exp = (s8)(((s16)ay->exp + n - 1) / n);
 
     for (i = 0; i < 30; i++) {
         num_a = *x;
-        if (num_pow((s16)(n - 1))) break;
+        if (num_pow((s16)(n - 1))) { e = NUM_OVF; break; }
         *p = num_r;
 
         num_a = *ay;
         num_b = *p;
-        if (num_div()) break;
+        if (num_div()) { e = NUM_OVF; break; }
         *t = num_r;                       /* t = y / x^(n-1) */
 
         num_a = *nm1;
         num_b = *x;
-        num_mul();
+        if (num_mul()) { e = NUM_OVF; break; }
         *p = num_r;                       /* p = (n-1)x */
 
         num_a = *p;
@@ -544,7 +569,7 @@ u8 num_nroot(s16 n)
 
         num_a = *t;
         num_b = *nn;
-        if (num_div()) break;
+        if (num_div()) { e = NUM_OVF; break; }
         *p = num_r;                       /* 新值 */
 
         same = (p->exp == x->exp && p->sign == x->sign) ? 1 : 0;
@@ -557,6 +582,8 @@ u8 num_nroot(s16 n)
         if (same) break;
     }
 
+    if (e) return e;
+    if (i == 30) return NUM_OVF;         /* 没收敛就报错，不返回近似值 */
     num_r = *x;
     num_r.sign = neg;
     return NUM_OK;

@@ -18,7 +18,7 @@ Calculator Manual as follow:
 
 - 4-level RPN stack (X / Y / Z / T), 8-digit BCD decimal floating point
 - Basic arithmetic, square root, powers and integer roots
-- Constants π / e, factorial, percentage, reciprocal, INT / FRAC
+- Constants π / e, factorial, HP-12C-style percentage (Y preserved), reciprocal, INT / FRAC
 - 9 storage registers R1–R9 (2nd + `+` = STO, 2nd + `-` = RCL, 2nd + BS = CLALL)
 - 2nd + `9` = SWAP (X↔Y), 2nd + `6` = R↓ (roll stack down), 2nd + `0` = CHS
 - 20-key keyboard with short press, long press and 2nd functions

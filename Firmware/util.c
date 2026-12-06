@@ -81,13 +81,12 @@ void beep(u16 ms)
     (void)ms;               /* 静音模式：直接返回，夜里调试不扰民 */
     BUZ_OFF();
 #else
-    if (!g_beep_on) { BUZ_OFF(); return; }
     u16 n;
 
+    if (!g_beep_on) { BUZ_OFF(); return; }
     if (ms == 0) return;
 
-    n = ms;                 /* 每 ms 约 2.5 个周期 */
-    n = n + (n << 1);       /* n*3 略快一点，听感更清脆 */
+    n = ms * 5;             /* 2.5kHz 方波：每 ms 5 个半周期 */
     while (n--) {
         P_BUZ = 0;
         tone_half();
