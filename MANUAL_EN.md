@@ -339,7 +339,8 @@ with a bottom bar. Press any other key to return to normal display.
   or a non-convergent n-th root, now shows `Err` instead of a wrong number.
 * **Scientific notation**: displayed exponent range is −99…+99, so `1 EEX 99`
   is exact; values such as `99.9 EEX 99` show `Err` instead of being silently
-  scaled down.
+  scaled down. Extreme exp=100 values are truncated for display (e.g.
+  `9.9999 99`) instead of showing a lone `E`.
 * **View stack**: 2nd + MODE; the pending entry is committed first; any other
   key returns to X.
 * **Operation order**: binary operations are always `Y op X`. For subtraction and

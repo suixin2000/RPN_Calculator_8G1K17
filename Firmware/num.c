@@ -76,7 +76,7 @@ static void nround(num_t __xdata *a, u8 keep)
     for (i = keep; i < 8; i++) d[i] = 0;
 }
 
-/* 指数合法范围：-99..100（100 用于精确表示 1e99） */
+/* 指数合法范围：-98..100（100 用于精确表示 1e99） */
 static u8 exp_bad(s16 e)
 {
     return (u8)(e > 100 || e < -98);
@@ -376,7 +376,7 @@ static u8 fmt_sci(const num_t *ap, u8 out[8])
 
     frac = (u8)(8 - p - 3 - 1);         /* 1 位整数 + frac 位小数 */
 
-    nround(&t, (u8)(1 + frac));         /* 保留 1+frac 位有效数字 */
+    if (t.exp < 100) nround(&t, (u8)(1 + frac));  /* 最大指数截断，避免进位到 1e100 */
 
     ds = (s8)(t.exp - 1);               /* d.ddd 形式，指数减 1 */
     if (ds > 99 || ds < -99) { out[7] = 'E'; return 0xFF; }
@@ -501,7 +501,7 @@ u8 num_pow(s16 n)
             num_b = g_t1;
             if (num_mul()) return NUM_OVF;
             g_t2 = num_r;
-            if (g_t2.exp > 100 || g_t2.exp < -99) return NUM_OVF;
+            if (g_t2.exp > 100 || g_t2.exp < -98) return NUM_OVF;
         }
         n >>= 1;
         if (n) {
@@ -509,7 +509,7 @@ u8 num_pow(s16 n)
             num_b = g_t1;
             if (num_mul()) return NUM_OVF;
             g_t1 = num_r;
-            if (g_t1.exp > 100 || g_t1.exp < -99) return NUM_OVF;
+            if (g_t1.exp > 100 || g_t1.exp < -98) return NUM_OVF;
         }
     }
 

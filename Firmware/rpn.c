@@ -289,7 +289,7 @@ static void commit(void)
     if (exp_on && exp_val) {
         ee = (s16)(t.exp + (exp_neg ? -(s16)exp_val : (s16)exp_val));
         if (ee > 100) { ent_reset(); err = NUM_OVF; return; }
-        if (ee < -99) ee = -99;
+        if (ee < -98) ee = -98;
         t.exp = (s8)ee;
     }
     num_norm(&t);
