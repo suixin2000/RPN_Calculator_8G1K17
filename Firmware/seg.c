@@ -27,23 +27,14 @@ u8 seg_code(u8 ch)
     case '9': return SEG_A | SEG_B | SEG_C | SEG_D | SEG_F | SEG_G;
     case '-': return SEG_G;
     case '.': return SEG_DP;
-    case '_': return SEG_D;
     case 'A': return SEG_A | SEG_B | SEG_C | SEG_E | SEG_F | SEG_G;
-    case 'b': return SEG_C | SEG_D | SEG_E | SEG_F | SEG_G;
     case 'C': return SEG_A | SEG_D | SEG_E | SEG_F;
-    case 'd': return SEG_B | SEG_C | SEG_D | SEG_E | SEG_G;
     case 'E': return SEG_A | SEG_D | SEG_E | SEG_F | SEG_G;
-    case 'F': return SEG_A | SEG_E | SEG_F | SEG_G;
-    case 'H': return SEG_B | SEG_C | SEG_E | SEG_F | SEG_G;
     case 'L': return SEG_D | SEG_E | SEG_F;
-    case 'n': return SEG_C | SEG_E | SEG_G;
     case 'o': return SEG_C | SEG_D | SEG_E | SEG_G;
-    case 'P': return SEG_A | SEG_B | SEG_E | SEG_F | SEG_G;
     case 'r': return SEG_E | SEG_G;
     case 'S': return SEG_A | SEG_C | SEG_D | SEG_F | SEG_G;
     case 't': return SEG_D | SEG_E | SEG_F | SEG_G;
-    case 'u': return SEG_C | SEG_D | SEG_E;
-    case 'y': return SEG_B | SEG_C | SEG_D | SEG_F | SEG_G;
     case 'X': return SEG_B | SEG_C | SEG_E | SEG_F | SEG_G;              /* 显示成 H */
     case 'Y': return SEG_B | SEG_C | SEG_D | SEG_F | SEG_G;              /* 4 + 下横 */
     case 'Z': return SEG_A | SEG_B | SEG_D | SEG_E;                      /* 上横 上右竖 下左竖 下横 */

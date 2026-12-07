@@ -16,7 +16,7 @@
 ;    0x001B Timer1 0x0023 UART1   0x002B ADC
 ; ============================================================
 	.module stc8_vectors
-	.optsdcc -mmcs51 --model-small
+	.optsdcc -mmcs51 --model-medium
 
 	.globl __sdcc_gsinit_startup
 	.globl _timer0_isr

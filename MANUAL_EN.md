@@ -326,19 +326,19 @@ with a bottom bar. Press any other key to return to normal display.
 
 ## 7. Specifications and notes
 
-* **Precision**: 8 significant digits, BCD decimal floating point, exponent range
-  −99…+100. Arithmetic is decimal, so there is no binary floating-point error
-  accumulation such as 0.1 + 0.2 ≠ 0.3.
+* **Precision**: 8 significant digits, BCD decimal floating point, displayed
+  exponent range −99…+99 (internal −98…+100). Arithmetic is decimal, so there is
+  no binary floating-point error accumulation such as 0.1 + 0.2 ≠ 0.3.
 * **Stack depth**: 4 levels (X, Y, Z, T). When it overflows, the bottom T is lost.
 * **Stack operations**: 2nd + `9` swaps X/Y (SWAP); 2nd + `6` rolls the stack
   down X←Y←Z←T←X (R↓).
 * **Storage registers**: R1–R9; 2nd + `+` = STO, 2nd + `-` = RCL (old X to LASTX),
   2nd + BS = CLALL.
 * **Percentage**: 2nd + `7` computes `Y × X/100` and preserves Y (HP-12C semantics).
-* **Overflow**: exponent overflow in multiplication/division, or a non-convergent
-  n-th root, now shows `Err` instead of a wrong number.
-* **Scientific notation**: internal exponent limit is 100, so `1 EEX 99` is
-  exact; values such as `99.9 EEX 99` show `Err` instead of being silently
+* **Overflow**: exponent overflow in addition/subtraction/multiplication/division,
+  or a non-convergent n-th root, now shows `Err` instead of a wrong number.
+* **Scientific notation**: displayed exponent range is −99…+99, so `1 EEX 99`
+  is exact; values such as `99.9 EEX 99` show `Err` instead of being silently
   scaled down.
 * **View stack**: 2nd + MODE; the pending entry is committed first; any other
   key returns to X.

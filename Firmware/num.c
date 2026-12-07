@@ -79,7 +79,7 @@ static void nround(num_t __xdata *a, u8 keep)
 /* 指数合法范围：-99..100（100 用于精确表示 1e99） */
 static u8 exp_bad(s16 e)
 {
-    return (u8)(e > 100 || e < -99);
+    return (u8)(e > 100 || e < -98);
 }
 
 /* 把 n 的数字按指数 e 对齐到 10 位缓冲：t[0] 是 10^(e-1) 那一位 */
@@ -186,6 +186,7 @@ u8 num_add(void)
         }
         from_buf(r, ta, e);
         r->sign = a->sign;
+        if (exp_bad(r->exp)) return NUM_OVF;
         return NUM_OK;
     }
 
@@ -210,6 +211,7 @@ u8 num_add(void)
         ta[i] = (u8)s;
     }
     from_buf(r, ta, e);
+    if (exp_bad(r->exp)) return NUM_OVF;
     return NUM_OK;
 }
 
@@ -313,15 +315,17 @@ u8 num_sqrt(void)
 
     num_t t = *a;
     u32 rem = 0, root = 0, v, r8;
-    u8 i, x, hi, lo;
+    u8 i, x, hi, lo, lost;
 
     if (a->sign) return NUM_NEG;
     if (num_is_zero(a)) { num_zero(r); return NUM_OK; }
 
-    if (t.exp & 1) {                    /* 奇数指数：尾数右移一位 */
+    if (t.exp & 1) {                    /* 奇数指数：尾数右移一位并四舍五入 */
+        lost = t.d[7];
         for (i = 7; i > 0; i--) t.d[i] = t.d[i - 1];
         t.d[0] = 0;
         t.exp++;
+        if (lost >= 5) inc_mant(&t);
     }
 
     /* 被开方数：t.d[0..7] 后接 8 个 0，共 8 对 */
@@ -371,7 +375,6 @@ static u8 fmt_sci(const num_t *ap, u8 out[8])
     if (p) out[0] = '-';
 
     frac = (u8)(8 - p - 3 - 1);         /* 1 位整数 + frac 位小数 */
-    if (frac > 6) frac = 6;
 
     nround(&t, (u8)(1 + frac));         /* 保留 1+frac 位有效数字 */
 
@@ -415,6 +418,7 @@ u8 num_format(const num_t *a, u8 out[8])
     }
     if (nd > 8) nd = 8;
     nround(&t, nd);
+    if (t.exp > 0 && (u8)t.exp > avail) return fmt_sci(&t, out);
 
     if (t.sign) { p = 1; out[0] = '-'; }
     dot = 0xFF;
@@ -565,7 +569,7 @@ u8 num_nroot(s16 n)
 
         num_a = *p;
         num_b = *t;
-        num_add();
+        if (num_add()) { e = NUM_OVF; break; }
         *t = num_r;
 
         num_a = *t;

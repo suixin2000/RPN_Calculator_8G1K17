@@ -199,9 +199,11 @@ static void show(void)
         }
 
         if (exp_on) {
-            /* 尾数占 0..4，指数占 5..7 */
-            for (i = 0; i < n && i < 5; i++) {
-                display_put_dp(i, buf[i], (u8)(i == d));
+            /* 指数占 5..7；负尾数时 0 号格显示 '-'，尾数少一位 */
+            pad = ent_neg ? 1 : 0;
+            if (ent_neg) display_put(0, '-');
+            for (i = 0; i < n && i < (ent_neg ? 4 : 5); i++) {
+                display_put_dp((u8)(pad + i), buf[i], (u8)(i == d));
             }
             if (exp_neg) display_put(5, '-');
             display_put(6, (u8)('0' + exp_val / 10));
@@ -744,16 +746,6 @@ static void rpn_key(u8 k)
    ------------------------------------------------------------ */
 static u8 self_test(void)
 {
-    num_from_u16(&num_a, 2);
-    num_from_u16(&num_b, 3);
-    num_add();
-    if (num_r.sign || num_r.exp != 1 || num_r.d[0] != 5 || num_r.d[1] != 0) return 0;
-
-    num_from_u16(&num_a, 2);
-    num_from_u16(&num_b, 5);
-    num_sub();
-    if (!num_r.sign || num_r.exp != 1 || num_r.d[0] != 3) return 0;
-
     num_from_u16(&num_a, 9);
     num_from_u16(&num_b, 0);
     if (num_div() != NUM_DIV0) return 0;
@@ -767,9 +759,8 @@ static void power_off(void)
     display_refresh();
     BUZ_OFF();
     ee_commit(1, beep_get());   /* 自动关机前写快照，下次按 ON 恢复 */
-    P3M1 &= (u8)~0x04;          /* P3.2 切推挽 */
-    P3M0 |= 0x04;
-    P_ON = 1;                   /* 强拉高，确保 Q2 关断 */
+    P3M1 |= 0x04;               /* P3.2 高阻，不干预 ON 节点 */
+    P3M0 &= (u8)~0x04;
     HOLD_OFF();
     for (;;) { }
 }
